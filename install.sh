@@ -26,11 +26,15 @@ info() { printf '%s[*]%s %s\n' "$BLUE" "$RESET" "$1"; }
 ok() { printf '%s[+]%s %s\n' "$GREEN" "$RESET" "$1"; }
 fail() { printf '%s[-]%s %s\n' "$RED" "$RESET" "$1" >&2; exit 1; }
 
-download() {  # url, destination
+download() {  # url, destination, [progress]
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --retry 3 -o "$2" "$1"
+    if [ -n "${3:-}" ] && [ -t 2 ]; then  # a progress bar for the big archive
+      curl -fL --retry 3 --progress-bar -o "$2" "$1"
+    else
+      curl -fsSL --retry 3 -o "$2" "$1"
+    fi
   elif command -v wget >/dev/null 2>&1; then
-    wget -q -O "$2" "$1"
+    if [ -n "${3:-}" ] && [ -t 2 ]; then wget -q --show-progress -O "$2" "$1"; else wget -q -O "$2" "$1"; fi
   else
     fail "curl or wget is required"
   fi
@@ -74,8 +78,8 @@ printf '\n%s┌──(%sj4pro%s㉿%sinstall%s)-[%s%s-%s%s]%s\n' "$BLUE" "$RED" "
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-info "Downloading $asset ($VERSION)"
-download "$base/$asset" "$tmp/$asset" || fail "download failed: $base/$asset"
+info "Downloading $asset ($VERSION, about 85 MB: Python and every provider are bundled)"
+download "$base/$asset" "$tmp/$asset" progress || fail "download failed: $base/$asset"
 download "$base/$asset.sha256" "$tmp/$asset.sha256" || fail "checksum download failed"
 
 expected="$(cut -d' ' -f1 <"$tmp/$asset.sha256")"

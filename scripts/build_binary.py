@@ -34,7 +34,7 @@ DATA = ["j4pro_code", "textual", "certifi"]
 
 
 def target() -> str:
-    system = {"darwin": "macos", "windows": "windows"}.get(sys.platform, "linux")
+    system = "windows" if sys.platform == "win32" else "macos" if sys.platform == "darwin" else "linux"
     machine = platform.machine().lower()
     arch = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(machine, machine)
     return f"{system}-{arch}"
