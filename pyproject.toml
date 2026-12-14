@@ -1,0 +1,66 @@
+[project]
+name = "j4pro-code"
+version = "0.1.0"
+description = "j4pro code — a terminal coding agent for any LLM, built on LangChain Deep Agents"
+readme = "README.md"
+authors = [
+    { name = "Junaid Javed", email = "jj123dev@gmail.com" }
+]
+requires-python = ">=3.11,<4.0"
+dependencies = [
+    "ddgs>=9.16.1",
+    "deepagents>=0.7.49",
+    "httpx>=0.29.0",
+    "langchain>=1.6.0",
+    "langchain-deepseek>=1.2.1",
+    "langchain-mcp-adapters>=0.3.2",
+    "langchain-openai>=1.8.9",
+    "langgraph-checkpoint-sqlite>=3.2.0",
+    "markdownify>=1.2.4",
+    "prompt-toolkit>=3.0.53",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.4",
+    "rich>=15.0.0",
+    "textual>=8.2.8",
+]
+
+[project.optional-dependencies]
+anthropic = ["langchain-anthropic"]
+openai = ["langchain-openai"]
+google = ["langchain-google-genai"]
+vertex = ["langchain-google-vertexai"]
+aws = ["langchain-aws"]
+ollama = ["langchain-ollama"]
+groq = ["langchain-groq"]
+mistral = ["langchain-mistralai"]
+deepseek = ["langchain-deepseek"]
+xai = ["langchain-xai"]
+openrouter = ["langchain-openrouter"]
+fireworks = ["langchain-fireworks"]
+together = ["langchain-together"]
+cohere = ["langchain-cohere"]
+all = [
+    "langchain-aws", "langchain-ollama", "langchain-groq", "langchain-mistralai",
+    "langchain-deepseek", "langchain-xai", "langchain-openrouter", "langchain-fireworks",
+    "langchain-together",
+]
+
+[project.scripts]
+j4pro = "j4pro_code:main"
+j4pro-code = "j4pro_code:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"

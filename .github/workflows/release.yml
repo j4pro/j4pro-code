@@ -1,0 +1,106 @@
+name: release
+
+# Every push to main is tested, built for each platform and published as a GitHub release.
+# The tag is v<version from pyproject.toml>; if that tag already exists, the push gets
+# v<version>-build.<run number>. Bump the version in pyproject.toml for a clean tag.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --group dev
+      - run: uv run pytest -q
+
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: tag
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          init=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/j4pro_code/__init__.py)
+          if [ "$version" != "$init" ]; then
+            echo "::error::pyproject.toml says $version but src/j4pro_code/__init__.py says $init"
+            exit 1
+          fi
+          tag="v$version"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            tag="v$version-build.${{ github.run_number }}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag"
+
+  build:
+    needs: [test, version]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-22.04, target: linux-x64 }
+          - { runner: ubuntu-22.04-arm, target: linux-arm64 }
+          - { runner: macos-15, target: macos-arm64 }
+          - { runner: macos-15-intel, target: macos-x64 }
+          - { runner: windows-latest, target: windows-x64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install the app with every provider, plus PyInstaller
+        run: |
+          uv sync --no-dev --extra all --extra anthropic --extra google
+          uv pip install pyinstaller
+      - name: Build, smoke-test and pack
+        run: uv run --no-sync python scripts/build_binary.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: j4pro-${{ matrix.target }}
+          path: |
+            dist/j4pro-*.tar.gz
+            dist/j4pro-*.zip
+            dist/j4pro-*.sha256
+          if-no-files-found: error
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Add the installers and a combined checksum file
+        run: |
+          cp install.sh install.ps1 dist/
+          (cd dist && cat j4pro-*.sha256 > SHA256SUMS)
+          ls -la dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          name: j4pro code ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          make_latest: true
+          files: dist/*
